@@ -8,6 +8,7 @@ public record AccountReadOnlyDTO(
     UUID uuid,
     String name,
     String accountType,
+    BigDecimal initialBalance,
     BigDecimal balance,
     Instant createdAt
 ) {}

@@ -12,5 +12,5 @@ public record AccountUpdateDTO(
         String name,
 
         @NotNull
-        BigDecimal balance
+        BigDecimal initialBalance
 ) {}

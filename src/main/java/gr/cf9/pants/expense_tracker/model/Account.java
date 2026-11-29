@@ -12,7 +12,7 @@ import java.math.BigDecimal;
 /**
  * Represents a financial account (bucket) owned by a specific user.
  * <p>
- * This entity maps to the "accounts" table and stores the balance
+ * This entity maps to the "accounts" table and stores the initialBalance
  * for different tracking categories (e.g., Cash, Savings, Vacation Fund).
  * </p>
  *
@@ -38,14 +38,14 @@ public class Account extends AbstractEntity{
     private String name;
 
     @Column(nullable = false, precision = 19, scale = 4)
+    private BigDecimal initialBalance = BigDecimal.ZERO;
+
+    @Column(nullable = false, precision = 19, scale = 4)
     private BigDecimal balance = BigDecimal.ZERO;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "account_type", nullable = false, length = 50)
     private AccountType accountType;
-
-    @Column(nullable = false, updatable = false)
-    private boolean defaultAccount;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)

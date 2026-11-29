@@ -17,6 +17,7 @@ public class AccountMapper {
                 account.getUuid(),
                 account.getName(),
                 account.getAccountType().name(),
+                account.getInitialBalance(),
                 account.getBalance(),
                 account.getCreatedAt()
         );
@@ -27,9 +28,10 @@ public class AccountMapper {
         account.setUser(user);
         account.setName(NameNormalizer.normalizeName(dto.name()));
         account.setAccountType(dto.accountType());
-        account.setBalance(
+        account.setInitialBalance(
                 dto.initialBalance() != null ? dto.initialBalance() : BigDecimal.ZERO
         );
+        account.setBalance(account.getInitialBalance());
         return account;
     }
 }

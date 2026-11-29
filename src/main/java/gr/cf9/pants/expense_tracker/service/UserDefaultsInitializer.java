@@ -40,8 +40,8 @@ public class UserDefaultsInitializer {
         Account cashDefault = new Account(
                 "CASH",
                 BigDecimal.ZERO,
+                BigDecimal.ZERO,
                 AccountType.LIQUIDITY,
-                true,
                 user
         );
 

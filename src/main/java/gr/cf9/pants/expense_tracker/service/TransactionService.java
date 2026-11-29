@@ -1,9 +1,13 @@
 package gr.cf9.pants.expense_tracker.service;
 
 import gr.cf9.pants.expense_tracker.core.enums.TransactionType;
-import gr.cf9.pants.expense_tracker.core.exceptions.*;
+import gr.cf9.pants.expense_tracker.core.exceptions.EntityNotFoundException;
+import gr.cf9.pants.expense_tracker.core.exceptions.InvalidArgumentException;
+import gr.cf9.pants.expense_tracker.core.exceptions.InvalidTransactionException;
 import gr.cf9.pants.expense_tracker.core.filters.TransactionFilters;
-import gr.cf9.pants.expense_tracker.dto.transaction_dto.*;
+import gr.cf9.pants.expense_tracker.dto.transaction_dto.TransactionCreateDTO;
+import gr.cf9.pants.expense_tracker.dto.transaction_dto.TransactionReadOnlyDTO;
+import gr.cf9.pants.expense_tracker.dto.transaction_dto.TransactionUpdateDTO;
 import gr.cf9.pants.expense_tracker.mapper.TransactionMapper;
 import gr.cf9.pants.expense_tracker.model.Account;
 import gr.cf9.pants.expense_tracker.model.Category;
@@ -23,7 +27,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -54,7 +57,7 @@ public class TransactionService implements ITransactionService {
         Transaction transaction = transactionMapper.toEntity(dto, user);
 
         switch (dto.type()) {
-            case INCOME -> processIncome(transaction, dto.categoryUuid(), dto.amount(), user);
+            case INCOME -> processIncome(transaction, dto.categoryUuid(), dto.sourceAccountUuid() ,dto.amount(), user);
             case EXPENSE -> processExpense(transaction, dto.categoryUuid(), dto.sourceAccountUuid(), dto.amount(), user);
             case TRANSFER -> processTransfer(transaction, dto.sourceAccountUuid(), dto.targetAccountUuid(), dto.amount(), user);
         }
@@ -81,7 +84,7 @@ public class TransactionService implements ITransactionService {
         transactionMapper.updateEntity(transaction, dto);
 
         switch (transaction.getType()) {
-            case INCOME -> processIncome(transaction, dto.categoryUuid(), dto.amount(), user);
+            case INCOME -> processIncome(transaction, dto.categoryUuid(), dto.sourceAccountUuid(), dto.amount(), user);
             case EXPENSE -> processExpense(transaction, dto.categoryUuid(), dto.sourceAccountUuid(), dto.amount(), user);
             case TRANSFER -> processTransfer(transaction, dto.sourceAccountUuid(), dto.targetAccountUuid(), dto.amount(), user);
         }
@@ -89,21 +92,6 @@ public class TransactionService implements ITransactionService {
         return transactionMapper.toReadOnly(transactionRepository.save(transaction));
     }
 
-//    @Override
-//    @Transactional(readOnly = true)
-//    public List<TransactionReadOnlyDTO> getAllTransactions(UUID userUuid, Pageable pageable) {
-//        //VALIDATE
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        //RETURN
-//        return transactionRepository.findTransByUser(user, pageable)
-//                .getContent()
-//                .stream()
-//                .map(transactionMapper::toReadOnly)
-//                .toList();
-//    }
-//
     @Override
     @Transactional(readOnly = true)
     public TransactionReadOnlyDTO getTransactionByUuid(UUID transUuid, UUID userUuid) {
@@ -116,85 +104,6 @@ public class TransactionService implements ITransactionService {
         //RETURN
         return transactionMapper.toReadOnly(transaction);
     }
-
-//    @Override
-//    @Transactional(readOnly = true)
-//    public List<TransactionReadOnlyDTO> getTransactionByActiveAccount(UUID accountUuid, UUID userUuid, Pageable pageable) {
-//        //VALIDATE
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//        Account account = accountRepository.findAccountByUuidAndUserAndDeletedFalse(accountUuid, user)
-//                .orElseThrow(() -> new EntityNotFoundException("Account", "Account with uuid: " + accountUuid + " not found!"));
-//
-//        //RETURN
-//        return transactionRepository.findTransByUserAndAccount(user, account, pageable)
-//                .getContent()
-//                .stream()
-//                .map(transactionMapper::toReadOnly)
-//                .toList();
-//    }
-//
-//    @Transactional(readOnly = true)
-//    @Override
-//    public List<TransactionReadOnlyDTO> getTransactionByAccount(UUID accountUuid, UUID userUuid, Pageable pageable) {
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//        Account account = accountRepository.findAccountByUuidAndUser(accountUuid, user)
-//                .orElseThrow(() -> new EntityNotFoundException("Account", "Account with uuid: " + accountUuid + " not found!"));
-//
-//        return transactionRepository.findTransByUserAndAccount(user, account, pageable)
-//                .getContent()
-//                .stream()
-//                .map(transactionMapper::toReadOnly)
-//                .toList();
-//    }
-//
-//    @Override
-//    @Transactional(readOnly = true)
-//    public List<TransactionReadOnlyDTO> getTransactionByActiveCategory(UUID categoryUuid, UUID userUuid, Pageable pageable) {
-//
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        Category category = categoryRepository.findCategoryByUuidAndUserAndDeletedFalse(categoryUuid, user)
-//                .orElseThrow(() -> new EntityNotFoundException("Category", "Category with uuid: " + categoryUuid + " not found!"));
-//
-//        return transactionRepository.findTransByUserAndCategoryOrChildCategory(user, category, pageable)
-//                .getContent()
-//                .stream()
-//                .map(transactionMapper::toReadOnly)
-//                .toList();
-//    }
-//
-//    @Override
-//    public List<TransactionReadOnlyDTO> getTransactionByCategory(UUID categoryUuid, UUID userUuid, Pageable pageable) {
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        Category category = categoryRepository.findCategoryByUuidAndUser(categoryUuid, user)
-//                .orElseThrow(() -> new EntityNotFoundException("Category", "Category with uuid: " + categoryUuid + " not found!"));
-//
-//        return transactionRepository.findTransByUserAndCategoryOrChildCategory(user, category, pageable)
-//                .getContent()
-//                .stream()
-//                .map(transactionMapper::toReadOnly)
-//                .toList();
-//    }
-//
-//    @Override
-//    @Transactional(readOnly = true)
-//    public List<TransactionReadOnlyDTO> getTransactionByType(TransactionType type, UUID userUuid, Pageable pageable) {
-//        //VALIDATE
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        //RETURN
-//        return transactionRepository.findTransByUserAndType(user, type, pageable)
-//                .getContent()
-//                .stream()
-//                .map(transactionMapper::toReadOnly)
-//                .toList();
-//    }
 
     @Transactional
     @Override
@@ -226,7 +135,7 @@ public class TransactionService implements ITransactionService {
                 .map(transactionMapper::toReadOnly);
     }
 
-    private void processIncome(Transaction transaction, UUID categoryUuid, BigDecimal amount, User user) {
+    private void processIncome(Transaction transaction, UUID categoryUuid, UUID sourceAccountUuid, BigDecimal amount, User user) {
         if (categoryUuid == null) throw new InvalidArgumentException("Category", "Category is required for income transactions");
 
         Category category;
@@ -238,18 +147,24 @@ public class TransactionService implements ITransactionService {
             if (category.getType() != TransactionType.INCOME) throw new InvalidTransactionException("Category", "Category must be type INCOME");
         }
 
-        Account defaultAccount;
-        if (transaction.getSourceAccount() != null) {
-            defaultAccount = transaction.getSourceAccount();
-        } else {
-            defaultAccount = accountRepository.findAccountByUserAndDefaultAccountTrue(user)
-                    .orElseThrow(() -> new EntityNotFoundException("Account", "Default account not found"));
+        if (sourceAccountUuid == null) {
+            throw new InvalidArgumentException("Account", "Source account is required for income transactions");
         }
 
-        defaultAccount.setBalance(defaultAccount.getBalance().add(amount));
+        Account sourceAccount;
+        if (transaction.getSourceAccount() != null
+                && transaction.getSourceAccount().getUuid().equals(sourceAccountUuid)) {
+            sourceAccount = transaction.getSourceAccount();
+        } else {
+            sourceAccount = accountRepository.findAccountByUuidAndUserAndDeletedFalse(sourceAccountUuid, user)
+                    .orElseThrow(() -> new EntityNotFoundException(
+                            "Account", "Account with uuid=" + sourceAccountUuid + " not found"));
+        }
+
+        sourceAccount.setBalance(sourceAccount.getBalance().add(amount));
 
         transaction.setCategory(category);
-        transaction.setSourceAccount(defaultAccount);
+        transaction.setSourceAccount(sourceAccount);
         transaction.setTargetAccount(null);
     }
 

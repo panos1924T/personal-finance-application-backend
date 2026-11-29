@@ -76,9 +76,9 @@ class AccountServiceTest {
         testAccount.setUuid(testAccountUuid);
         testAccount.setName("My Savings");
         testAccount.setAccountType(AccountType.SAVINGS);
-        testAccount.setBalance(new BigDecimal("1000.00")); // Αρχικό balance
+        testAccount.setInitialBalance(new BigDecimal("1000.00"));
+        testAccount.setBalance(testAccount.getInitialBalance());// Αρχικό initialBalance
         testAccount.setUser(testUser);
-        testAccount.setDefaultAccount(false);
         testAccount.setDeleted(false);
         testAccount.setCreatedAt(Instant.now());
 
@@ -97,6 +97,7 @@ class AccountServiceTest {
                 testAccountUuid,
                 "My Savings",
                 "SAVINGS",
+                new BigDecimal("1000.00"),
                 new BigDecimal("1000.00"),
                 Instant.now()
         );
@@ -142,7 +143,7 @@ class AccountServiceTest {
         }
 
         @Test
-        @DisplayName("✅ Should create account with zero balance when initialBalance is null")
+        @DisplayName("✅ Should create account with zero initialBalance when initialBalance is null")
         void testCreateAccount_WithNullBalance() {
             Account accountWithZeroBalance = new Account();
             accountWithZeroBalance.setBalance(BigDecimal.ZERO);
@@ -154,6 +155,7 @@ class AccountServiceTest {
                     testAccountUuid,
                     "My Wallet",
                     "LIQUIDITY",
+                    BigDecimal.ZERO,
                     BigDecimal.ZERO,
                     Instant.now()
             );
@@ -187,13 +189,13 @@ class AccountServiceTest {
             updatedAccount.setUuid(testAccountUuid);
             updatedAccount.setName("UPDATED SAVINGS");
             updatedAccount.setBalance(new BigDecimal("1500.00"));
-            updatedAccount.setDefaultAccount(false);
             updatedAccount.setUser(testUser);
 
             AccountReadOnlyDTO updatedDTO = new AccountReadOnlyDTO(
                     testAccountUuid,
                     "UPDATED SAVINGS",
                     "SAVINGS",
+                    new BigDecimal("1000.00"),
                     new BigDecimal("1500.00"),
                     Instant.now()
             );
@@ -209,34 +211,19 @@ class AccountServiceTest {
 
             AccountUpdateDTO paddedNameDto = new AccountUpdateDTO(
                     "  Updated Savings  ",
-                    updateDTO.balance()
+                    updateDTO.initialBalance()
             );
+
+            testAccount.setBalance(new BigDecimal("1200.00"));
 
             AccountReadOnlyDTO result = accountService.updateAccount(testAccountUuid, paddedNameDto, testUserUuid);
 
             assertNotNull(result);
             assertEquals("UPDATED SAVINGS", testAccount.getName());
             assertEquals("UPDATED SAVINGS", result.name());
+            assertEquals(new BigDecimal("1500.00"), testAccount.getInitialBalance());
+            assertEquals(new BigDecimal("1700.00"), testAccount.getBalance());
             verify(accountRepository, times(1)).save(any(Account.class));
-        }
-
-        @Test
-        @DisplayName("❌ Should not update default account")
-        void testUpdateAccount_DefaultAccountError() {
-            testAccount.setDefaultAccount(true);
-
-            when(userRepository.findUserByUuidAndDeletedFalse(testUserUuid))
-                    .thenReturn(Optional.of(testUser));
-            when(accountRepository.findAccountByUuidAndUserAndDeletedFalse(testAccountUuid, testUser))
-                    .thenReturn(Optional.of(testAccount));
-
-            InvalidArgumentException exception = assertThrows(
-                    InvalidArgumentException.class,
-                    () -> accountService.updateAccount(testAccountUuid, updateDTO, testUserUuid)
-            );
-
-            assertTrue(exception.getMessage().contains("default account"));
-            verify(accountRepository, never()).save(any(Account.class));
         }
 
         @Test
@@ -263,7 +250,7 @@ class AccountServiceTest {
         @Test
         @DisplayName("✅ Should delete account successfully")
         void testDeleteAccount_Success() {
-            // Μηδενισμός του balance ειδικά για αυτό το test ώστε να περάσει
+            // Μηδενισμός του initialBalance ειδικά για αυτό το test ώστε να περάσει
             testAccount.setBalance(BigDecimal.ZERO);
 
             when(userRepository.findUserByUuidAndDeletedFalse(testUserUuid))
@@ -275,26 +262,6 @@ class AccountServiceTest {
 
             assertDoesNotThrow(() -> accountService.deleteAccount(testAccountUuid, testUserUuid));
             verify(accountRepository, times(1)).save(any(Account.class));
-        }
-
-        @Test
-        @DisplayName("❌ Should not delete default account")
-        void testDeleteAccount_DefaultAccountError() {
-            testAccount.setDefaultAccount(true);
-            testAccount.setBalance(BigDecimal.ZERO); // Καλό είναι να είναι μηδέν και εδώ, για να χτυπήσει το default πρώτα
-
-            when(userRepository.findUserByUuidAndDeletedFalse(testUserUuid))
-                    .thenReturn(Optional.of(testUser));
-            when(accountRepository.findAccountByUuidAndUser(testAccountUuid, testUser))
-                    .thenReturn(Optional.of(testAccount));
-
-            InvalidArgumentException exception = assertThrows(
-                    InvalidArgumentException.class,
-                    () -> accountService.deleteAccount(testAccountUuid, testUserUuid)
-            );
-
-            assertTrue(exception.getMessage().contains("default account"));
-            verify(accountRepository, never()).save(any(Account.class));
         }
     }
 

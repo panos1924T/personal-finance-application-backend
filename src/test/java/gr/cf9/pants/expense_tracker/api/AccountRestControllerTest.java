@@ -52,6 +52,7 @@ class AccountRestControllerTest {
                 "Test Account",
                 "SAVINGS",
                 new BigDecimal("1000.00"),
+                new BigDecimal("1000.00"),
                 Instant.now()
         );
     }

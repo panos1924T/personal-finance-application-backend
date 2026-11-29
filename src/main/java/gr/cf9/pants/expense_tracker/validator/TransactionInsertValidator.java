@@ -43,9 +43,7 @@ public class TransactionInsertValidator implements Validator {
 
     private void validateIncomeInsert(TransactionCreateDTO dto, User user, Errors errors) {
         validateCategoryExistenceAndType(dto.categoryUuid(), TransactionType.INCOME, user, errors);
-        if (!accountRepository.existsAccountByUserAndDefaultAccountTrue(user)) {
-            errors.rejectValue("sourceAccountUuid", "account.notFound", "Default account not found");
-        }
+        validateAccountExistence("sourceAccountUuid", dto.sourceAccountUuid(), user, errors);
     }
 
     private void validateExpenseInsert(TransactionCreateDTO dto, User user, Errors errors) {

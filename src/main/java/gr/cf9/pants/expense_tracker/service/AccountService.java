@@ -1,22 +1,19 @@
 package gr.cf9.pants.expense_tracker.service;
 
-import gr.cf9.pants.expense_tracker.core.enums.AccountType;
+import gr.cf9.pants.expense_tracker.core.exceptions.EntityAlreadyExistsException;
 import gr.cf9.pants.expense_tracker.core.exceptions.EntityNotFoundException;
 import gr.cf9.pants.expense_tracker.core.exceptions.InvalidArgumentException;
 import gr.cf9.pants.expense_tracker.core.filters.AccountFilters;
-import gr.cf9.pants.expense_tracker.core.filters.CategoryFilters;
 import gr.cf9.pants.expense_tracker.core.util.NameNormalizer;
 import gr.cf9.pants.expense_tracker.dto.account_dto.AccountCreateDTO;
 import gr.cf9.pants.expense_tracker.dto.account_dto.AccountReadOnlyDTO;
 import gr.cf9.pants.expense_tracker.dto.account_dto.AccountUpdateDTO;
-import gr.cf9.pants.expense_tracker.dto.category_dto.CategoryReadOnlyDTO;
 import gr.cf9.pants.expense_tracker.mapper.AccountMapper;
 import gr.cf9.pants.expense_tracker.model.Account;
 import gr.cf9.pants.expense_tracker.model.User;
 import gr.cf9.pants.expense_tracker.repository.AccountRepository;
 import gr.cf9.pants.expense_tracker.repository.UserRepository;
 import gr.cf9.pants.expense_tracker.specification.AccountSpecification;
-import gr.cf9.pants.expense_tracker.specification.CategorySpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -26,13 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.util.List;
 import java.util.UUID;
 
 @Service
 @Slf4j
 @RequiredArgsConstructor
-public class AccountService implements IAccountService{
+public class AccountService implements IAccountService {
 
     private final AccountRepository accountRepository;
     private final UserRepository userRepository;
@@ -45,6 +41,9 @@ public class AccountService implements IAccountService{
         //VALIDATE
         User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
                 .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
+        if (accountRepository.existsAccountByUserAndName(user, dto.name())) {
+            throw new EntityAlreadyExistsException("Account", "Account name: " + dto.name() + " already exists.");
+        }
 
         //PREPARE
         Account account = accountMapper.toEntity(dto, user);
@@ -66,12 +65,15 @@ public class AccountService implements IAccountService{
         Account account = accountRepository.findAccountByUuidAndUserAndDeletedFalse(accountUuid, user)
                 .orElseThrow(() -> new EntityNotFoundException("Account", "Account with uuid: " + accountUuid + " not found!"));
 
-        if (account.isDefaultAccount()) {
-            throw new InvalidArgumentException("Account", "Cannot update default account");
+        if (accountRepository.existsAccountByUserAndNameAndUuidNot(user, dto.name(), accountUuid)) {
+            throw new EntityAlreadyExistsException("Account", "Account with name: " + dto.name() + " already exists for user with uuid: " + userUuid);
         }
-
-        //PREPARE
         account.setName(NameNormalizer.normalizeName(dto.name()));
+
+        if (!dto.initialBalance().equals(account.getInitialBalance())) {
+            account.setBalance(account.getBalance().add((dto.initialBalance().subtract(account.getInitialBalance()))));
+            account.setInitialBalance(dto.initialBalance());
+        }
 
         //EXECUTE
         Account updatedAccount = accountRepository.save(account);
@@ -91,10 +93,6 @@ public class AccountService implements IAccountService{
 
         if (account.isDeleted()) {
             throw new InvalidArgumentException("Account", "Account with uuid:" + accountUuid + " is already deleted");
-        }
-
-        if (account.isDefaultAccount()) {
-            throw new InvalidArgumentException("Account", "Cannot delete default account!");
         }
 
         if (account.getBalance().compareTo(BigDecimal.ZERO) != 0) {
@@ -117,39 +115,6 @@ public class AccountService implements IAccountService{
                 .map(accountMapper::toReadOnly);
     }
 
-    //    @Override
-//    @Transactional(readOnly = true)
-//    public List<AccountReadOnlyDTO> getAllAccounts(UUID userUuid) {
-//
-//        //VALIDATE
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        //PREPARE
-//        List<Account> accounts = accountRepository.findAccountByUser(user);
-//
-//        //EXECUTE AND RETURN
-//        return accounts.stream()
-//                .map(accountMapper::toReadOnly)
-//                .toList();
-//    }
-//
-//    @Override
-//    @Transactional(readOnly = true)
-//    public List<AccountReadOnlyDTO> getActiveAccounts(UUID userUuid) {
-//        //VALIDATE
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        //PREPARE
-//        List<Account> accounts = accountRepository.findAccountByUserAndDeletedFalse(user);
-//
-//        //EXECUTE AND RETURN
-//        return accounts.stream()
-//                .map(accountMapper::toReadOnly)
-//                .toList();
-//    }
-//
     @Override
     @Transactional(readOnly = true)
     public AccountReadOnlyDTO getActiveAccountByUuid(UUID accountUuid, UUID userUuid) {
@@ -176,28 +141,4 @@ public class AccountService implements IAccountService{
         //RETURN
         return accountMapper.toReadOnly(account);
     }
-//
-//    @Override
-//    public List<AccountReadOnlyDTO> getAccountsByType(UUID userUuid, AccountType accountType) {
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + "  not found!"));
-//
-//        List<Account> accounts = accountRepository.findAccountByUserAndAccountType(user, accountType);
-//
-//        return accounts.stream()
-//                .map(accountMapper::toReadOnly)
-//                .toList();
-//    }
-//
-//    @Override
-//    public List<AccountReadOnlyDTO> getActiveAccountsByType(UUID userUuid, AccountType accountType) {
-//        User user = userRepository.findUserByUuidAndDeletedFalse(userUuid)
-//                .orElseThrow(() -> new EntityNotFoundException("User", "User with uuid: " + userUuid + " not found!"));
-//
-//        List<Account> accounts = accountRepository.findAccountByUserAndAccountTypeAndDeletedFalse(user, accountType);
-//
-//        return accounts.stream()
-//                .map(accountMapper::toReadOnly)
-//                .toList();
-//    }
 }
